@@ -46,6 +46,8 @@ Step by step:
 
 > Latency is mostly round trips. A user 100 ms away pays ~100 ms for TCP, ~100-200 ms for TLS and ~100 ms for the request itself before your code does anything. That's why moving servers closer to users (chapter 08) matters so much.
 
+<!-- sim:latency -->
+
 ## What a server actually has
 
 A server is a computer with four resources. Every bottleneck in this repo is one of them running out:

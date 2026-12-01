@@ -34,6 +34,8 @@ What it does:
 | **Weighted** | Bigger servers get more | Mixed machine sizes |
 | **Hash (IP / user / key)** | Same key → same server | Keeping a user on a warm cache. Fragile when servers change |
 
+<!-- sim:load-balancer -->
+
 ### Layer 4 vs layer 7
 
 - **L4 (TCP)** only sees IPs and ports. It's very fast and can't look inside requests.
@@ -69,6 +71,8 @@ xychart-beta
     line [20, 10, 25, 60, 70, 65, 95, 50]
     bar [2, 2, 3, 6, 7, 7, 10, 5]
 ```
+
+<!-- sim:autoscaling -->
 
 ### How to set it up well
 

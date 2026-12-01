@@ -92,6 +92,8 @@ stateDiagram-v2
 
 While the breaker is open you serve a **fallback**: cached data, a default, a degraded feature ("recommendations unavailable"), or a clear error. Fast.
 
+<!-- sim:retries -->
+
 ## Bulkheads: contain the damage
 
 Give each dependency its **own** limited pool of threads or connections. If the payment API hangs, it can only exhaust *its* pool of 20, and the other 180 threads keep serving everything else. (Named after ship compartments: one flooded compartment doesn't sink the ship.)

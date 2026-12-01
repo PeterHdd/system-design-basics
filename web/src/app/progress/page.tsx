@@ -1,0 +1,123 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { chapters, pad } from "@/lib/course";
+import { useProgress } from "@/lib/progress";
+import { chapterScore, examScore, overallScore } from "@/lib/scoring";
+import { authEnabled } from "@/lib/supabase";
+
+const PASS_MARK = 0.7;
+
+export default function ProgressPage() {
+  const { answers, name, setName, user, syncing } = useProgress();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return <div className="container page-head muted">Loading…</div>;
+
+  const overall = overallScore(answers);
+  const ex = examScore(answers);
+  const pct = overall.total ? overall.correct / overall.total : 0;
+  const examDone = ex.answered === ex.total;
+  const examPct = ex.total ? ex.correct / ex.total : 0;
+  const allChaptersDone = chapters.every((c) => chapterScore(c.num, answers).done);
+  const passed = allChaptersDone && examDone && examPct >= PASS_MARK;
+
+  return (
+    <div className="container" style={{ maxWidth: 900 }}>
+      <div className="page-head">
+        <div className="eyebrow">Your progress</div>
+        <h1>
+          {overall.correct} / {overall.total} correct
+        </h1>
+        <p>
+          {overall.answered} of {overall.total} chapter questions answered ({Math.round(pct * 100)}% correct overall).
+          {authEnabled && !user && (
+            <>
+              {" "}
+              <Link href="/login">Sign in</Link> to keep your progress across devices.
+            </>
+          )}
+          {user && <> Synced to your account{syncing ? " (syncing…)" : ""}.</>}
+        </p>
+      </div>
+
+      <div className="card" style={{ marginBottom: 24 }}>
+        <div className="bar" style={{ height: 12 }}>
+          <div style={{ width: `${(overall.answered / overall.total) * 100}%` }} />
+        </div>
+        <p className="muted" style={{ margin: "10px 0 0", fontSize: 14 }}>
+          Completion: {Math.round((overall.answered / overall.total) * 100)}% · Final exam:{" "}
+          {examDone ? `${ex.correct}/${ex.total}` : `${ex.answered}/${ex.total} answered`}
+        </p>
+      </div>
+
+      <div className="card">
+        <table className="progress-table">
+          <tbody>
+            {chapters.map((c) => {
+              const s = chapterScore(c.num, answers);
+              return (
+                <tr key={c.slug}>
+                  <td className="num">{pad(c.num)}</td>
+                  <td>
+                    <Link href={`/chapters/${c.slug}#quiz`} style={{ color: "var(--text)" }}>
+                      {c.title}
+                    </Link>
+                  </td>
+                  <td className="barcell">
+                    <div className="bar">
+                      <div style={{ width: `${s.total ? (s.correct / s.total) * 100 : 0}%` }} />
+                    </div>
+                  </td>
+                  <td className="score">{s.answered ? `${s.correct}/${s.total}` : "—"}</td>
+                </tr>
+              );
+            })}
+            <tr>
+              <td className="num">★</td>
+              <td>
+                <Link href="/exam" style={{ color: "var(--text)" }}>
+                  Final exam
+                </Link>
+              </td>
+              <td className="barcell">
+                <div className="bar">
+                  <div style={{ width: `${(ex.correct / ex.total) * 100}%` }} />
+                </div>
+              </td>
+              <td className="score">{ex.answered ? `${ex.correct}/${ex.total}` : "—"}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div className="section-title">
+        <h2>Certificate</h2>
+      </div>
+      {passed ? (
+        <>
+          <div className="no-print" style={{ marginBottom: 12, maxWidth: 360 }}>
+            <input className="input" placeholder="Name on certificate" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="cert">
+            <div className="eyebrow">Certificate of completion</div>
+            <h2>{name || "Your name"}</h2>
+            <p className="muted">completed System Design Basics: all {chapters.length} chapters and the final exam</p>
+            <p className="mono" style={{ fontSize: 22, margin: "18px 0 4px" }}>
+              {overall.correct + ex.correct}/{overall.total + ex.total}
+            </p>
+            <p className="muted" style={{ fontSize: 13 }}>{new Date().toLocaleDateString("en-GB", { dateStyle: "long" })}</p>
+          </div>
+          <button className="btn no-print" style={{ marginTop: 12 }} onClick={() => window.print()}>
+            Print / save as PDF
+          </button>
+        </>
+      ) : (
+        <div className="card muted">
+          Finish every chapter quiz and score at least {Math.round(PASS_MARK * 100)}% on the <Link href="/exam">final exam</Link> to unlock
+          your certificate.
+        </div>
+      )}
+    </div>
+  );
+}

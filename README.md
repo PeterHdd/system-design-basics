@@ -28,6 +28,11 @@ flowchart LR
     K --> L[12 Rate limiting]
     L --> M[13 Monitoring]
     M --> N[14 Putting it together]
+    N --> O[15 Interview framework]
+    O --> P[16 URL shortener]
+    O --> Q[17 Uber]
+    O --> R[18 Netflix]
+    N --> S[19 Testing in production]
 ```
 
 | # | Chapter | Problem it solves |
@@ -46,6 +51,17 @@ flowchart LR
 | 12 | [Rate limiting](chapters/12-rate-limiting.md) | One client can take everything |
 | 13 | [Monitoring](chapters/13-monitoring.md) | You can't fix what you can't see |
 | 14 | [Putting it all together](chapters/14-putting-it-together.md) | The full system, built step by step |
+| 15 | [How to approach a design interview](chapters/15-interview-framework.md) | Turning the blocks into an interview answer |
+| 16 | [Design a URL shortener](chapters/16-design-url-shortener.md) | Case study: caching, ID generation, hot keys |
+| 17 | [Design Uber](chapters/17-design-uber.md) | Case study: geo indexing, real-time location, atomic matching |
+| 18 | [Design Netflix](chapters/18-design-netflix.md) | Case study: encoding pipelines, CDNs, adaptive streaming |
+| 19 | [Testing in production](chapters/19-testing-in-production.md) | Feature flags, canaries, blue-green, shadow traffic, A/B tests |
+
+## Interactive website
+
+[`web/`](web/) is a Next.js site built from these chapters. It has 11 simulators (load balancer, autoscaling, replication lag, hash ring, cache stampede, queues, retry storms, rate limiting, canary releases and more), 84 graded questions, a final exam, a certificate, design exercises with optional AI feedback, and optional login to sync progress. See [`web/README.md`](web/README.md) to run or deploy it.
+
+The markdown in `chapters/` stays the single source of truth. The site reads it at build time, and `<!-- sim:name -->` comments mark where simulators appear (GitHub hides them).
 
 ## Runnable demos
 

@@ -83,6 +83,8 @@ sequenceDiagram
 - **Route critical reads to the primary** (checkout, balances) and send relaxed ones to replicas (feeds, search, analytics).
 - **Monitor lag** and pull a replica out of rotation if it falls too far behind.
 
+<!-- sim:replication-lag -->
+
 ## Failover
 
 When the primary dies:

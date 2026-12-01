@@ -79,6 +79,8 @@ Requests go into a queue that drains at a fixed rate. Output is perfectly smooth
 
 Try it: [`demos/rate_limiter.py`](../demos/rate_limiter.py).
 
+<!-- sim:token-bucket -->
+
 ## Where to enforce it
 
 ```mermaid

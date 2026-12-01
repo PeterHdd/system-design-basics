@@ -129,6 +129,8 @@ The event is saved in the same transaction as the data, and a relay publishes it
 
 If producers are faster than consumers forever, the queue grows without limit. Watch **queue depth and age of the oldest message**. Scale the consumers, slow the producers (rate limit, chapter 12), or shed low-priority work.
 
+<!-- sim:queue -->
+
 ## When X vs when Y
 
 <details>

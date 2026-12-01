@@ -102,6 +102,8 @@ Fixes:
 
 Try it: [`demos/cache_aside.py`](../demos/cache_aside.py).
 
+<!-- sim:cache -->
+
 ## What to cache, and what not
 
 ✅ Read-heavy data that changes rarely: product details, user profiles, config, rendered pages, expensive aggregations, session data, results of slow external API calls.

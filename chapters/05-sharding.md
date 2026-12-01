@@ -68,6 +68,8 @@ flowchart LR
 
 Used by DynamoDB, Cassandra, Redis Cluster-like systems and CDNs. Try it: [`demos/consistent_hashing.py`](../demos/consistent_hashing.py).
 
+<!-- sim:hash-ring -->
+
 ### Directory (lookup table)
 
 A separate service stores `key → shard`.
