@@ -56,9 +56,9 @@ export function DesignExercise({ chapter, exercise }: { chapter: number; exercis
   const showRubric = state === "self" || result;
 
   return (
-    <section className="sim" style={{ borderColor: "rgba(243,181,87,.4)" }}>
+    <section className="sim">
       <div className="sim-head">
-        <span className="sim-badge" style={{ color: "var(--warn)", borderColor: "rgba(243,181,87,.4)" }}>
+        <span className="sim-badge">
           your turn
         </span>
         <h3>Design exercise</h3>
@@ -68,6 +68,7 @@ export function DesignExercise({ chapter, exercise }: { chapter: number; exercis
         <textarea
           className="input"
           rows={10}
+          aria-label="Your design"
           placeholder="Requirements… estimates… API… data model… high-level design… deep dive…"
           value={text}
           onChange={(e) => setText(e.target.value)}

@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import { SimFrame, Seg, Readout } from "./ui";
 
-const COLORS = ["#7fe0a9", "#7cb7f5", "#f3b557", "#c49cf5", "#f37b74", "#5fd3d3", "#e8e28a", "#f59cc9"];
+const COLORS = ["var(--good)", "var(--blue)", "var(--warn)", "var(--purple)", "var(--bad)", "var(--teal)", "#ca8a04", "#db2777"];
 const KEYS = Array.from({ length: 160 }, (_, i) => `user:${i}`);
 
 function hash(s: string) {
@@ -57,7 +57,7 @@ export function HashRingSim() {
       <div style={{ display: "grid", gridTemplateColumns: mode === "ring" ? "260px 1fr" : "1fr", gap: 18, alignItems: "center" }}>
         {mode === "ring" && (
           <svg viewBox="0 0 260 260" width="100%" style={{ maxWidth: 260 }}>
-            <circle cx={cx} cy={cy} r={R} fill="none" stroke="#252c28" strokeWidth="10" />
+            <circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--line)" strokeWidth="10" />
             {KEYS.map((k, i) => {
               const [x, y] = pt(hash(k), R);
               return <circle key={k} cx={x} cy={y} r={2.4} fill={COLORS[owners[i] % 8]} opacity={0.9} />;
@@ -65,10 +65,10 @@ export function HashRingSim() {
             {nodes.flatMap((n) =>
               Array.from({ length: vnodes }, (_, v) => {
                 const [x, y] = pt(hash(`node${n}#${v}`), R);
-                return <circle key={`${n}-${v}`} cx={x} cy={y} r={vnodes > 1 ? 3.5 : 8} fill={COLORS[n % 8]} stroke="#0b0d0c" strokeWidth="2" />;
+                return <circle key={`${n}-${v}`} cx={x} cy={y} r={vnodes > 1 ? 3.5 : 8} fill={COLORS[n % 8]} stroke="var(--surface)" strokeWidth="2" />;
               }),
             )}
-            <text x={cx} y={cy + 4} textAnchor="middle" fontSize="11" fill="#93a29a">keys → next node clockwise</text>
+            <text x={cx} y={cy + 4} textAnchor="middle" fontSize="11" fill="var(--muted)">keys → next node clockwise</text>
           </svg>
         )}
         <div>

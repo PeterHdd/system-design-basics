@@ -22,7 +22,7 @@ flowchart LR
 |---|---|---|---|
 | **Metrics** | Is something wrong? How much? Trend? | `p99 latency = 1.8 s`, `error rate 4%` | Cheap (aggregated numbers) |
 | **Logs** | What exactly happened? | `order 812 failed: card_declined user=42` | Expensive at volume |
-| **Traces** | Where did the time go in *this* request? | API 20 ms → DB 15 ms → payment API **1.6 s** | Medium (usually sampled) |
+| **Traces** | Where did the time go in *this* request? | API 20 ms → DB 15 ms → payment API **1.6 s** | Medium (usually only a sample of requests is traced) |
 
 A typical incident flow: **an alert from metrics → a trace to locate the slow hop → logs for the exact error.**
 
@@ -32,10 +32,12 @@ A typical incident flow: **an alert from metrics → a trace to locate the slow 
 
 1. **Latency**: how long requests take, as **percentiles**, not averages
 2. **Traffic**: requests/sec
-3. **Errors**: rate of failed requests (5xx, and also "200 but wrong")
-4. **Saturation**: how full the system is (CPU, memory, connection pool, queue depth, disk)
+3. **Errors**: rate of failed requests (5xx status codes, meaning server errors, and also "200 but wrong")
+4. **Saturation**: how full the system is (CPU, memory, connection pool, which is the fixed set of database connections the app shares, queue depth, disk)
 
 ### Why percentiles, not averages
+
+Line up every request from fastest to slowest. The **p50** (median) is the one in the middle. **p95** is slower than 95% of requests. **p99** is slower than 99%, so only 1 request in 100 is worse.
 
 ```mermaid
 xychart-beta
@@ -47,6 +49,8 @@ xychart-beta
 
 The average (180 ms) looks fine. But **1 in 100 requests takes 2.3 s**, and a page that makes 20 calls hits that slow one most of the time. Track p50, p95 and p99.
 
+<!-- sim:percentiles -->
+
 ### Per component
 
 | Component | Key metrics |
@@ -54,7 +58,7 @@ The average (180 ms) looks fine. But **1 in 100 requests takes 2.3 s**, and a pa
 | Load balancer | requests/sec, 5xx count, healthy host count |
 | App | latency p50/p95/p99, error rate, CPU, memory, instance count |
 | Database | query latency, connections used/max, **replication lag**, slow queries, disk |
-| Cache | **hit rate**, evictions, memory, latency |
+| Cache | **hit rate** (% of reads the cache answers), evictions, memory, latency |
 | Queue | **depth, age of oldest message**, DLQ size, consumer throughput |
 | External APIs | latency, error rate, **circuit breaker state**, 429s received |
 | Business | signups/min, orders/min, payment success rate ← often the first sign something is off |
@@ -76,7 +80,7 @@ Each extra nine costs a lot more engineering. Pick what users actually need.
 ## Alerts that help
 
 - **Alert on symptoms users feel** (error rate, latency SLO burn, checkout success dropping), not on every cause ("CPU 80%" is usually not urgent on its own).
-- Every page needs to be **actionable** and link to a **runbook**.
+- Every page (an alert that wakes someone up) needs to be **actionable** and link to a **runbook**, a step-by-step guide for fixing it.
 - Too many noisy alerts → people ignore them → a real incident gets missed (**alert fatigue**).
 - Pages for "users are hurting now"; tickets for "will hurt soon" (disk 80% full, growing).
 
@@ -99,7 +103,7 @@ gantt
     publish order.created   :1800, 1820
 ```
 
-The **trace ID** is passed along in headers to every service and written into every log line, so you can jump from a slow trace to the exact logs for that request.
+The **trace ID** (a unique ID created for each request) is passed along in headers to every service and written into every log line, so you can jump from a slow trace to the exact logs for that request.
 
 ## Logs that help
 
@@ -125,7 +129,7 @@ Page on error rate and latency, because those are what users feel. High CPU with
 <details>
 <summary><b>Q3. Should you target 99.99% availability for a side project?</b></summary>
 
-No. It needs multi-region redundancy, very careful deploys and on-call people, for about 4 minutes of downtime a month. 99% or 99.5% is honest and cheap. Choose the SLO from what users actually notice and what downtime costs.
+No. It needs copies of everything in several regions, very careful deploys and on-call people (engineers who take turns being reachable around the clock), for about 4 minutes of downtime a month. 99% or 99.5% is honest and cheap. Choose the SLO from what users actually notice and what downtime costs.
 </details>
 
 <details>

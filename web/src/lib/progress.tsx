@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 
@@ -37,19 +37,21 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State>(empty);
   const [user, setUser] = useState<User | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const loaded = useRef(false);
+  // Only start saving after the stored state has been loaded into React state. A ref flipped in the
+  // load effect let the save effect run once with the empty initial state and overwrite real progress.
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     setState(load());
-    loaded.current = true;
+    setLoaded(true);
   }, []);
 
   useEffect(() => {
-    if (!loaded.current) return;
+    if (!loaded) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch {}
-  }, [state]);
+  }, [state, loaded]);
 
   // --- optional cloud sync ---------------------------------------------------
   const syncWithCloud = useCallback(async (u: User) => {

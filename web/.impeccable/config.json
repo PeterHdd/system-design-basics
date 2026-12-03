@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/app/globals.css"
+        ],
+        "createdAt": "2026-12-01T22:28:52.795Z",
+        "reason": "Claude triage: L471 is the tooltip tail, a CSS border triangle (transparent sides + 8px bottom border) on a pseudo-element, not an accent border on a rounded card"
+      }
+    ]
+  }
+}

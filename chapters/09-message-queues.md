@@ -29,7 +29,7 @@ flowchart LR
 ```
 
 - **Producer** (API) adds a message and moves on.
-- **Queue** (SQS, RabbitMQ, Redis Streams, Kafka, NATS…) stores it durably.
+- **Queue** (SQS, RabbitMQ, Redis Streams, Kafka, NATS…) stores it durably (safely on disk, so it survives a crash).
 - **Consumers/workers** pull messages and process them at their own pace.
 
 ## What queues give you
@@ -43,6 +43,8 @@ flowchart LR
 | **Retries** | A failed job goes back on the queue and is tried again |
 
 ## How delivery actually works
+
+A worker takes a message, does the work, then sends an **ACK** (acknowledgement: "done, you can delete it"). While it works, the queue hides the message from other workers for a set time, the **visibility timeout**. If no ACK arrives in time, the queue assumes the worker died and hands the message out again.
 
 ```mermaid
 sequenceDiagram
@@ -58,7 +60,7 @@ sequenceDiagram
     end
 ```
 
-This means most queues give you **at-least-once delivery**: a message can be processed **more than once** (the worker finished but crashed before ACKing). So **consumers must be idempotent**. That's the whole of chapter 10.
+This means most queues give you **at-least-once delivery**: a message can be processed **more than once** (the worker finished but crashed before ACKing). So **consumers must be idempotent**: processing the same message twice must have the same effect as processing it once. That's the whole of chapter 10.
 
 | Guarantee | Meaning | Reality |
 |-----------|---------|---------|
@@ -78,7 +80,7 @@ flowchart LR
     DLQ --> H[Alert + human / replay later]
 ```
 
-Always set a max receive count and a DLQ, and **alert when the DLQ is not empty**.
+Always set a max receive count (how many tries before giving up) and a DLQ, and **alert when the DLQ is not empty**.
 
 ## Queue vs pub/sub vs log
 
@@ -103,8 +105,8 @@ flowchart TB
 ```
 
 - **Work queue:** distribute tasks among workers.
-- **Pub/sub:** one event, many interested services.
-- **Log (Kafka):** high throughput, ordering per partition, **replay** from any point, many independent readers. Good for event streams and data pipelines.
+- **Pub/sub** (publish/subscribe): one event, many interested services.
+- **Log (Kafka):** high throughput, ordering per **partition** (Kafka splits a stream into partitions so many machines share the work, and order is kept within each one), **replay** from any point, many independent readers. Good for event streams and data pipelines.
 
 ## The dual-write trap and the outbox pattern
 
@@ -113,7 +115,7 @@ db.insert(order)           # ✅ committed
 queue.publish(order_created)  # 💥 app crashes here, so the event is lost forever
 ```
 
-You can't make a DB commit and a queue publish atomic. **Outbox pattern:**
+A **commit** is the moment a database change becomes permanent. You can't make a DB commit and a queue publish **atomic** (both happen or neither). **Outbox pattern:** write the event into an `outbox` table in the same database transaction as the order (a transaction is a group of changes that succeed or fail together), then let a separate process copy it to the queue.
 
 ```mermaid
 flowchart LR
@@ -127,7 +129,7 @@ The event is saved in the same transaction as the data, and a relay publishes it
 
 ## Backpressure
 
-If producers are faster than consumers forever, the queue grows without limit. Watch **queue depth and age of the oldest message**. Scale the consumers, slow the producers (rate limit, chapter 12), or shed low-priority work.
+If producers are faster than consumers for good, the queue grows without limit. **Backpressure** is how you push back on that. Watch **queue depth and age of the oldest message**. Scale the consumers, slow the producers (rate limit, chapter 12), or shed low-priority work.
 
 <!-- sim:queue -->
 
@@ -136,7 +138,7 @@ If producers are faster than consumers forever, the queue grows without limit. W
 <details>
 <summary><b>Q1. Do the work inside the request, or put it on a queue?</b></summary>
 
-Do it synchronously if the user needs the result to continue (login, "is this username taken?", charge the card and show the receipt). Queue it if it's a side effect, slow or unreliable (emails, thumbnails, webhooks out, reports, analytics), or if spikes would overwhelm a downstream service.
+Do it synchronously if the user needs the result to continue (login, "is this username taken?", charge the card and show the receipt). Queue it if it's a side effect, slow or unreliable (emails, thumbnails, outgoing webhooks that notify other companies' systems, reports, analytics), or if spikes would overwhelm a downstream service.
 </details>
 
 <details>

@@ -5,7 +5,7 @@
 One client can ruin it for everyone:
 
 - A buggy script calls your API 5,000 times a second
-- A scraper downloads your whole catalog
+- A scraper (a bot that copies your data) downloads your whole catalog
 - A bot tries a million passwords on `/login`
 - A single customer's spike eats all the capacity for everyone else
 - Retry storms (chapter 11) from your own clients
@@ -29,8 +29,8 @@ Rejecting is cheap. Doing the work is expensive. Rate limiting protects **availa
 
 The **key** you limit by:
 
-- API key / user ID (best for authenticated APIs, and fair per customer)
-- IP address (for anonymous traffic; careful with users behind a shared NAT or office)
+- API key (a secret string that identifies a customer's program) / user ID (best for authenticated APIs, and fair per customer)
+- IP address (for anonymous traffic; careful: many users can share one IP, for example behind a mobile carrier or an office network)
 - Key + endpoint (stricter on `/login`, looser on `GET /products`)
 - Tenant / plan tier (free: 60/min, pro: 1,000/min)
 
@@ -64,7 +64,7 @@ flowchart TB
 - Tokens drip in at a steady **rate**, up to a max **capacity**. Each request takes one.
 - ✅ Allows **bursts** up to the capacity, then enforces the average rate. Matches real usage (a page load fires 20 calls at once).
 - ✅ Cheap: store just `(tokens, last_refill_time)` per key.
-- Used by AWS, Stripe and most API gateways.
+- Used by AWS, Stripe and most **API gateways** (front-door services that check keys and limits before requests reach your app).
 
 ### Leaky bucket
 
@@ -97,7 +97,7 @@ Several layers: **coarse and cheap at the edge, precise and business-aware deepe
 
 With 10 app servers, each one counting separately lets a client do 10× the limit. Options:
 
-- **Central counter in Redis** (atomic `INCR` + `EXPIRE`, or a Lua script for a token bucket). Accurate, but adds a network hop. If Redis is down, decide whether to **fail open** (allow) or **fail closed** (block).
+- **Central counter in Redis** (Redis's `INCR` adds 1 to a counter in one uninterruptible step and `EXPIRE` resets it after the window; a small Lua script can run a whole token bucket inside Redis). Accurate, but adds a network hop. If Redis is down, decide whether to **fail open** (allow) or **fail closed** (block).
 - **Local limits** = global ÷ number of servers. No coordination, approximate.
 - Enforce at the gateway, which sees all traffic.
 
@@ -126,7 +126,7 @@ It depends on what the limit protects. For a general API, fail open: briefly los
 </details>
 
 <details>
-<summary><b>Q4. You serve an LLM API. Requests per minute or tokens per minute?</b></summary>
+<summary><b>Q4. You serve an LLM API (a large language model, like the ones behind AI chatbots). Requests per minute or tokens per minute?</b></summary>
 
 Both, but tokens matter more. One request can be 50 tokens or 100k tokens, so requests alone don't reflect cost or GPU load. LLM providers limit RPM and TPM (input and output) together, with token-bucket-style refill.
 </details>

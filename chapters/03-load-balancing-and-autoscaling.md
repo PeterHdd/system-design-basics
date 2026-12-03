@@ -22,8 +22,8 @@ What it does:
 
 - **Single entry point.** Users see one address, and the servers behind it can change freely.
 - **Spreads traffic** using an algorithm (below).
-- **Health checks.** It pings each server (for example `GET /health` every 10 s). A server that fails is taken out of rotation and put back when it recovers. **This is what turns "one server died" into a non-event.**
-- **Often terminates TLS**, so app servers speak plain HTTP inside the private network.
+- **Health checks.** It regularly asks each server "are you OK?", for example with a request to `GET /health` every 10 seconds. A server that fails is taken out of rotation and put back when it recovers. **This is what turns "one server died" into a non-event.**
+- **Often handles TLS** (people say it "terminates" TLS): it does the encryption work from chapter 01, so app servers can speak plain HTTP inside your private network.
 
 ### Algorithms
 
@@ -32,22 +32,24 @@ What it does:
 | **Round robin** | 1, 2, 3, 1, 2, 3… | Identical servers, similar requests |
 | **Least connections** | Send to whoever has the fewest active requests | Requests with very different durations (some take 10 ms, some 10 s) |
 | **Weighted** | Bigger servers get more | Mixed machine sizes |
-| **Hash (IP / user / key)** | Same key → same server | Keeping a user on a warm cache. Fragile when servers change |
+| **Hash (IP / user / key)** | Same key → same server | Keeping a user on a server that already holds their data in memory (a "warm cache"). Fragile when servers change |
 
 <!-- sim:load-balancer -->
 
 ### Layer 4 vs layer 7
 
-- **L4 (TCP)** only sees IPs and ports. It's very fast and can't look inside requests.
-- **L7 (HTTP)** sees paths, headers and cookies. It can route `/api/*` to one group and `/images/*` to another. Most web apps use L7 (AWS ALB, nginx, Envoy, Cloudflare).
+The names come from the standard layered model of networking: layer 4 is the connection (TCP), layer 7 is the application message (HTTP).
 
-> **Isn't the load balancer itself a single point of failure?** Yes, which is why managed LBs run as several redundant nodes behind the scenes, and self-hosted setups use a pair with a floating IP.
+- **L4 (TCP)** only sees IP addresses and **ports** (numbered entry points on a machine, like 443 for HTTPS). It's very fast and can't look inside requests.
+- **L7 (HTTP)** sees paths, headers and **cookies** (small values the browser stores and sends back, often to identify your session). It can route `/api/*` to one group and `/images/*` to another. Most web apps use L7 (AWS ALB, nginx, Envoy, Cloudflare).
+
+> **Isn't the load balancer itself a single point of failure?** Yes, which is why managed LBs run as several redundant nodes behind the scenes, and self-hosted setups use a pair of load balancers sharing a **floating IP**, an address that moves to the backup if the main one dies.
 
 ## Scale out and scale in
 
 Running enough servers for the 7 pm peak all day wastes money. Running enough for 3 am breaks at 7 pm. **Autoscaling** adjusts the count automatically.
 
-- **Scale out** = add instances when load goes up
+- **Scale out** = add **instances** (running copies of your app server) when load goes up
 - **Scale in** = remove instances when load goes down
 
 (Scale *up/down* is vertical, meaning a bigger or smaller machine. Scale *out/in* is horizontal, meaning more or fewer machines.)
@@ -79,13 +81,13 @@ xychart-beta
 1. **Pick the right metric.**
    - CPU works for CPU-bound web apps.
    - Requests per second per instance works for most APIs.
-   - Queue depth works for workers (chapter 09). This is the best signal for background work.
-   - For GPU inference: concurrent requests or tokens/sec per GPU. GPU utilisation alone is misleading.
+   - Queue depth (how many jobs are waiting) works for workers, the machines that do background jobs (chapter 09). This is the best signal for background work.
+   - For AI models running on GPUs (serving a model is called "inference"): concurrent requests, or tokens (chunks of words the model reads and writes) per second per GPU. GPU utilisation alone is misleading.
 2. **Set a minimum ≥ 2** so one failure never means downtime, and a **maximum** so a bug or attack can't scale you into a huge bill.
 3. **Scale out fast and scale in slowly.** Add capacity after a few minutes of high load. Remove it only after a long calm period, otherwise you **flap** (add, remove, add, remove).
 4. **Cooldowns.** New instances need time to boot and warm up. Don't judge them too early.
-5. **Drain before removing.** On scale-in, the LB stops sending new requests to the instance, waits for in-flight ones to finish, and only then kills it. Otherwise users get errors.
-6. **Know your boot time.** If a new instance takes 5 minutes (big container, model weights to download), autoscaling can't save you from a spike that hits in 30 seconds. For known peaks, **schedule** the scale-out ahead of time, or keep spare headroom.
+5. **Drain before removing.** On scale-in, the load balancer (LB) stops sending new requests to the instance, waits for in-flight ones (requests already being handled) to finish, and only then kills it. Otherwise users get errors.
+6. **Know your boot time.** If a new instance takes 5 minutes (a big **container**, the packaged app image a server starts from, or AI model files to download), autoscaling can't save you from a spike that hits in 30 seconds. For known peaks, **schedule** the scale-out ahead of time, or keep spare headroom.
 
 ### Reactive vs scheduled vs predictive
 
@@ -93,7 +95,7 @@ xychart-beta
 |------|---------|----------|
 | Reactive | CPU > 70% → add | Default |
 | Scheduled | Every weekday 8:45, set min = 10 | Known daily or weekly peaks, product launches |
-| Predictive | ML forecasts load from history | Large, regular traffic patterns |
+| Predictive | A machine-learning model forecasts load from past traffic | Large, regular traffic patterns |
 
 ## When X vs when Y
 
@@ -118,11 +120,11 @@ No. Instances take minutes to start, and the spike arrives in seconds. Do a sche
 <details>
 <summary><b>Q4. Which metric would you autoscale background workers on?</b></summary>
 
-Queue depth, or better, estimated time to drain the queue (depth ÷ processing rate). CPU can look fine while 100,000 jobs pile up because the workers are waiting on I/O.
+Queue depth, or better, estimated time to drain the queue (depth ÷ processing rate). CPU can look fine while 100,000 jobs pile up because the workers are waiting on I/O (disk, network or other services), not computing.
 </details>
 
 <details>
 <summary><b>Q5. Users report random errors exactly when the system scales in. Why?</b></summary>
 
-Instances are being killed with requests still in flight. Turn on connection draining (deregistration delay) on the load balancer, and make the app handle SIGTERM gracefully: stop accepting new requests, finish current ones, then exit.
+Instances are being killed with requests still in flight. Turn on connection draining (deregistration delay) on the load balancer, and make the app handle **SIGTERM** (the "please shut down" signal sent before a process is killed) gracefully: stop accepting new requests, finish current ones, then exit.
 </details>

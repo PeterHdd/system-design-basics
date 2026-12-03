@@ -31,15 +31,17 @@ One slow dependency took down the **whole** API, including endpoints that don't 
 | Read/request timeout | How long to wait for the response |
 | Overall deadline | Total budget for the user request, including retries |
 
-How to choose: look at the dependency's **p99 latency** and set the timeout a bit above it. If p99 is 300 ms, a 1 s timeout is reasonable. 30 s is not.
+How to choose: look at the dependency's **p99 latency**. Line up all its requests from fastest to slowest. **p50** is the one in the middle (half are faster). **p99** is slower than 99% of them, so only 1 request in 100 is slower still. Averages hide the slow ones; percentiles show them (chapter 13 goes deeper). Set the timeout a bit above the p99. If p99 is 300 ms, a 1 s timeout is reasonable. 30 s is not.
 
-**Deadline propagation:** if the user request has a 2 s budget and 1.5 s are used up, the next downstream call gets 0.5 s, not its own full 2 s.
+**Deadline propagation:** if the user request has a 2 s budget and 1.5 s are used up, the next call further down the chain (downstream) gets 0.5 s, not its own full 2 s.
 
 ## Retries: try again, carefully
 
-Many failures are **transient** (a blip, a restarting instance, a lost packet), and a retry fixes them.
+Many failures are **transient** (a blip, a restarting instance, a lost packet, a small chunk of network data), and a retry fixes them.
 
 ### What to retry
+
+Status codes starting with 4 mean the request itself was wrong, so retrying won't help. Codes starting with 5 mean the server had a problem and it might work next time: `503` means "temporarily unavailable", and `502` / `504` mean a server in the middle got a bad answer or no answer.
 
 | Retry ✅ | Don't retry ❌ |
 |---------|---------------|
@@ -76,7 +78,7 @@ Try it: [`demos/retries.py`](../demos/retries.py).
 
 ## Circuit breakers: stop calling what's broken
 
-If a dependency is clearly down, retrying every call just adds load and makes every user wait for the timeout. A **circuit breaker** fails fast instead.
+If a dependency is clearly down, retrying every call just adds load and makes every user wait for the timeout. A **circuit breaker** fails fast instead. It works like the breaker in your house: **closed** means calls flow normally, **open** means calls are blocked and fail immediately, and **half-open** lets a few test calls through to see whether the dependency has recovered.
 
 ```mermaid
 stateDiagram-v2
@@ -96,7 +98,7 @@ While the breaker is open you serve a **fallback**: cached data, a default, a de
 
 ## Bulkheads: contain the damage
 
-Give each dependency its **own** limited pool of threads or connections. If the payment API hangs, it can only exhaust *its* pool of 20, and the other 180 threads keep serving everything else. (Named after ship compartments: one flooded compartment doesn't sink the ship.)
+Give each dependency its **own** limited pool of **threads** (workers inside your app, each handling one request at a time) or connections. If the payment API hangs, it can only exhaust *its* pool of 20, and the other 180 threads keep serving everything else. (Named after ship compartments: one flooded compartment doesn't sink the ship.)
 
 ```mermaid
 flowchart LR

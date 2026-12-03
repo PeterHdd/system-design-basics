@@ -16,19 +16,20 @@ export default function ExamPage() {
   const done = s.answered === s.total;
 
   return (
-    <div className="container" style={{ maxWidth: 820 }}>
-      <div className="page-head">
-        <div className="eyebrow">Final exam</div>
-        <h1>Put it all together</h1>
-        <p>
-          {exam.length} mixed scenarios from every chapter. Your first answer counts, and 70% or more unlocks the certificate on
-          your <Link href="/progress">progress page</Link>.
-        </p>
-      </div>
+    <div className="container page" style={{ maxWidth: 900 }}>
+      <section className="page-sheet" aria-labelledby="exam-title">
+        <div className="page-body">
+          <h1 id="exam-title">Final exam</h1>
+          <p className="page-lede">
+            {exam.length} mixed scenarios from every chapter. Your first answer counts, and 70% or more unlocks the certificate on
+            your <Link href="/progress">progress page</Link>.
+          </p>
+        </div>
+      </section>
       {mounted && (
-        <section className="quiz" style={{ marginTop: 0 }}>
+        <section className="quiz" style={{ marginTop: 32 }} aria-label="Exam questions">
           <div className="quiz-head">
-            <h2>Exam</h2>
+            <h2>Questions</h2>
             <span className="score">{done ? `${s.correct}/${s.total} correct` : `${s.answered}/${s.total} answered`}</span>
             {s.answered > 0 && (
               <button className="btn btn-sm" onClick={() => resetQuestions(examQuestions.map((q) => q.id))}>

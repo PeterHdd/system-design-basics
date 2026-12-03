@@ -70,7 +70,7 @@ export function ReplicationSim() {
           {pending.map((p, k) => {
             const pct = Math.min(1, (now - p.sentAt) / Math.max(1, p.applyAt - p.sentAt));
             return (
-              <span key={k} className="tag" style={{ position: "absolute", top: -13, left: `calc(${pct * 100}% - 24px)`, color: "var(--warn)", borderColor: "rgba(243,181,87,.4)" }}>
+              <span key={k} className="tag" style={{ position: "absolute", top: -13, left: `calc(${pct * 100}% - 24px)`, color: "var(--warn)", borderColor: "var(--warn)" }}>
                 {p.value}
               </span>
             );

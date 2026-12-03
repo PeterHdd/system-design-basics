@@ -6,9 +6,11 @@ Your queries are indexed and fast. But the homepage runs the same "top products"
 
 ## The idea: keep hot answers in memory
 
-A **cache** is a fast store (usually in-memory, like Redis or Memcached) holding copies of data that's expensive to fetch or compute.
+A **cache** is a fast store holding copies of data that's expensive to fetch or compute. It keeps data in memory (RAM) instead of on disk, which is why it's fast.
 
-RAM access is around 100 ns and a Redis call around 0.5 ms, compared with a DB query that takes milliseconds and consumes DB resources.
+The usual choice is **Redis** (or Memcached): a separate server that stores keys and values in memory, like a giant shared dictionary. You `SET product:42 "{...}"` once, and every app server can `GET product:42` in well under a millisecond.
+
+RAM access is around 100 ns (nanoseconds, billionths of a second) and a Redis call around 0.5 ms, compared with a DB query that takes milliseconds and consumes DB resources.
 
 ## Where caches live
 
@@ -43,9 +45,9 @@ sequenceDiagram
     end
 ```
 
-- The app checks the cache first, and on a miss reads the DB and fills the cache.
+- The app checks the cache first. If the data is there (a **hit**), it's done. If not (a **miss**), it reads the DB and stores the result in the cache for next time.
 - ✅ Only caches what's actually requested. If the cache dies, the app still works (just slower).
-- ❌ The first request is always slow, and data can be stale until the TTL expires or you invalidate it.
+- ❌ The first request is always slow, and data can be **stale** (out of date) until the TTL (an expiry time you set on each cached value) runs out or you **invalidate** it (delete it on purpose).
 
 ### Write-through
 
@@ -74,7 +76,7 @@ When the data changes, the cached copy is wrong. Options:
 | **Versioned keys** | `product:42:v7`, bump the version on change | Old keys just age out |
 | **Event-driven** | DB change → event → invalidate | Decoupled, but more moving parts |
 
-Common practice: **delete on write + a TTL as a safety net.** Delete rather than update the cached value, because two concurrent updates can otherwise leave the older value in the cache.
+Common practice: **delete on write + a TTL as a safety net.** Delete rather than update the cached value, because two updates running at the same moment can otherwise leave the older value in the cache.
 
 ## Failure modes
 
@@ -96,9 +98,9 @@ Fixes:
 ### Other issues
 
 - **Cache penetration:** requests for keys that don't exist (`id = -1`) always miss and always hit the DB. Cache the "not found" too, for a short time.
-- **Hot key:** one key gets so much traffic it overloads a single Redis node. Keep a small in-process copy on each app server, or replicate the key.
-- **Cold start:** after a deploy or restart, the empty cache sends all traffic to the DB. Warm the cache up first.
-- **Eviction:** when memory is full the cache evicts something, usually by **LRU** (least recently used). Size the cache so your hot set fits.
+- **Hot key:** one key gets so much traffic it overloads a single Redis node. Keep a small in-process copy (inside the app's own memory) on each app server, or replicate the key.
+- **Cold start:** after a deploy (releasing a new version) or restart, the empty cache sends all traffic to the DB. Warm the cache up first.
+- **Eviction:** when memory is full the cache throws something out (evicts it), usually by **LRU** (least recently used). Size the cache so your **hot set**, the data that's requested most, fits.
 
 Try it: [`demos/cache_aside.py`](../demos/cache_aside.py).
 
@@ -127,11 +129,11 @@ It depends on how stale the data can be and how often it's read. Prices in a sal
 <details>
 <summary><b>Q3. Redis goes down. What should happen?</b></summary>
 
-With cache-aside the app should fall back to the DB, slower but working. Make sure the DB can survive that load (that's the real test), use short timeouts on cache calls (chapter 11), and consider a circuit breaker so you don't wait on a dead Redis.
+With cache-aside the app should fall back to the DB, slower but working. Make sure the DB can survive that load (that's the real test), use short timeouts on cache calls (chapter 11), and consider a circuit breaker (stop calling something that's clearly broken, chapter 11) so you don't wait on a dead Redis.
 </details>
 
 <details>
 <summary><b>Q4. In-process cache (in app memory) or shared Redis?</b></summary>
 
-In-process is faster (no network), but each server has its own copy, so invalidation is harder and they can disagree. Use it for tiny, very hot, rarely changing data (config, feature flags) with short TTLs. Use Redis for anything that needs to be consistent across servers or is large.
+In-process is faster (no network), but each server has its own copy, so invalidation is harder and they can disagree. Use it for tiny, very hot, rarely changing data (config, feature flags: on/off switches for features, chapter 19) with short TTLs. Use Redis for anything that needs to be consistent across servers or is large.
 </details>

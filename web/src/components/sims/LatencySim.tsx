@@ -24,7 +24,7 @@ export function LatencySim() {
     { label: "TCP", ms: fresh ? handshakeRtt : 0, color: C.blue },
     { label: "TLS", ms: fresh ? handshakeRtt : 0, color: C.warn },
     { label: "Request ⇄", ms: rtt, color: C.accent },
-    { label: "Server", ms: server, color: "#c49cf5" },
+    { label: "Server", ms: server, color: "var(--purple)" },
   ].filter((s) => s.ms > 0);
   const total = steps.reduce((a, s) => a + s.ms, 0);
 
@@ -46,7 +46,7 @@ export function LatencySim() {
       </div>
       <div style={{ display: "flex", height: 34, borderRadius: 8, overflow: "hidden", border: "1px solid var(--border)" }}>
         {steps.map((s) => (
-          <div key={s.label} title={`${s.label}: ${s.ms} ms`} style={{ width: `${(s.ms / total) * 100}%`, background: s.color, color: "#0b0d0c", fontSize: 11, fontFamily: "var(--mono)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", whiteSpace: "nowrap", transition: "width .25s" }}>
+          <div key={s.label} title={`${s.label}: ${s.ms} ms`} style={{ width: `${(s.ms / total) * 100}%`, background: s.color, color: "var(--bg)", fontSize: 12, fontFamily: "var(--mono)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", whiteSpace: "nowrap", transition: "width .25s" }}>
             {s.ms / total > 0.09 ? `${s.label} ${s.ms}` : ""}
           </div>
         ))}

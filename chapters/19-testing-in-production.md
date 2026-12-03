@@ -2,15 +2,17 @@
 
 ## The problem
 
-You built a new checkout flow. It passed unit tests, integration tests and staging. You ship it to everyone and… conversions drop 8%, a payment edge case fails for one bank, and the new query melts the DB under real traffic.
+You built a new checkout flow. It passed unit tests (small pieces of code checked alone), integration tests (pieces checked together) and **staging** (a copy of production used for final checks). You ship it to everyone and… conversions (the share of visitors who buy) drop 8%, a payment edge case fails for one bank, and the new query melts the DB under real traffic.
 
 **Staging is never production.** It lacks real traffic volume, real data shapes, real devices and real third-party behaviour. So mature teams *also* test in production, **safely**: limit who sees a change, watch it closely, and be able to undo it in seconds.
 
-> Testing in production doesn't replace tests before production. It's the last layer: **limit the blast radius, observe, roll back fast.**
+> Testing in production doesn't replace tests before production. It's the last layer: **limit the blast radius (how many users a bad change can reach), observe, roll back (return to the previous version) fast.**
 
 ## The toolbox
 
 ### 1 · Feature flags: separate deploy from release
+
+A **deploy** puts new code on the servers. A **release** turns it on for users. A **feature flag** is an if-statement you can flip from a dashboard:
 
 ```mermaid
 flowchart LR
@@ -42,7 +44,7 @@ flowchart LR
     M -->|"errors / latency worse"| RB[Automatic rollback]
 ```
 
-Feature flags gate a *feature*; canaries gate a whole *build*. Compare the canary against the baseline on error rate, latency, CPU and business metrics, and **roll back automatically** if it's worse (Argo Rollouts, Flagger, Spinnaker, cloud deploy tools).
+The name comes from the canaries miners took underground: a small group goes first and warns everyone else. Feature flags gate a *feature*; canaries gate a whole *build*. Compare the canary against the baseline (the current version) on error rate, latency, CPU and business metrics, and **roll back automatically** if it's worse (Argo Rollouts, Flagger, Spinnaker, cloud deploy tools).
 
 <!-- sim:canary -->
 
@@ -55,7 +57,7 @@ flowchart LR
     R -.->|"0% → switch"| G[Green: v2]
 ```
 
-Run two full environments, switch traffic all at once, and switch back instantly if needed. Simple rollback, but it costs double capacity during the switch and is all-or-nothing (unlike a canary). **Database migrations** must work with both versions (expand → migrate → contract).
+Run two full environments, switch traffic all at once, and switch back instantly if needed. Simple rollback, but it costs double capacity during the switch and is all-or-nothing (unlike a canary). **Database migrations** (changes to the database structure, like adding a column) must work with both versions (expand → migrate → contract).
 
 ### 4 · Dark launches & shadow traffic
 
@@ -72,7 +74,7 @@ flowchart LR
 
 ### 5 · A/B tests: is it *better*, not just working?
 
-Split users randomly: control (A) vs variant (B). Measure the **business metric** (conversion, retention) and check statistical significance before deciding. Define the success metric *and* **guardrail metrics** (errors, latency, revenue) **before** starting, and don't stop early when the numbers look good (peeking).
+Split users randomly: control (A) vs variant (B). Measure the **business metric** (conversion, retention) and check statistical significance (enough data that the difference isn't luck) before deciding. Define the success metric *and* **guardrail metrics** (errors, latency, revenue) **before** starting, and don't stop early when the numbers look good (peeking).
 
 ### 6 · Observability & automatic rollback
 
@@ -114,7 +116,7 @@ Shadow traffic: mirror real queries to the new backend asynchronously, compare i
 <details>
 <summary><b>Q4. Your new feature needs a new DB column, and the old version is still running during the rollout. How do you migrate?</b></summary>
 
-Expand → migrate → contract. Add the nullable column first (both versions work). Deploy code that writes to both and reads the new one behind a flag. Backfill. Once 100% is on the new code, remove the old column in a later release. Never make a breaking schema change in the same step as the code that needs it.
+Expand → migrate → contract. Add the nullable column (one that's allowed to be empty) first (both versions work). Deploy code that writes to both and reads the new one behind a flag. Backfill (fill in the new column for existing rows). Once 100% is on the new code, remove the old column in a later release. Never make a breaking schema change (a change to the database structure that old code can't handle) in the same step as the code that needs it.
 </details>
 
 <details>

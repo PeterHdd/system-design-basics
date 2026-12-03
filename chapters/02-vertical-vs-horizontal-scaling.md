@@ -28,7 +28,7 @@ Swap the machine for a bigger one: more CPU, more RAM, faster disks.
 - ✅ Simple to reason about: still one machine, no network between parts.
 - ❌ **Hard ceiling.** There is a biggest machine you can buy, and the price grows faster than the power near the top.
 - ❌ **Still a single point of failure.** A bigger machine still dies.
-- ❌ Usually needs a restart or migration, so some downtime.
+- ❌ Usually needs a restart or a move to the new machine, so some downtime.
 
 ### Horizontal scaling (scale out)
 
@@ -38,11 +38,11 @@ Run several copies of the app on several machines and spread traffic across them
 - ✅ **Fault tolerance.** One machine dies and the others keep serving.
 - ✅ Many small machines are often cheaper than one huge one, and you can add or remove them as traffic changes (chapter 03).
 - ❌ **Your app must be stateless** (see below).
-- ❌ You need a load balancer in front, and things get more complex: deploys, debugging and data consistency.
+- ❌ You need a **load balancer** in front (a component that spreads incoming requests across the machines, chapter 03), and things get more complex: deploys (releasing new versions), debugging and keeping data consistent.
 
 ## The catch: state
 
-Horizontal scaling only works if **any server can handle any request**. That breaks if a server keeps important things in its own memory or disk:
+Horizontal scaling only works if **any server can handle any request**. That breaks if a server remembers important things in its own memory or disk. That remembered information is called **state**. The classic example is a login **session**, the server's record that you're logged in:
 
 ```mermaid
 sequenceDiagram
@@ -57,14 +57,16 @@ sequenceDiagram
     B-->>U: 401 Not logged in
 ```
 
+<!-- sim:sessions -->
+
 The fix: **move state out of the app servers** into something they all share.
 
 | State | Where it goes instead |
 |-------|-----------------------|
-| Sessions | Redis, the database, or a signed token (JWT) the client sends every time |
-| Uploaded files | Object storage like S3 (chapter 08) |
+| Sessions | **Redis** (a very fast in-memory data store every server can reach, chapter 07), the database, or a signed token (a **JWT**) the browser sends with every request, so no server has to remember anything |
+| Uploaded files | Object storage like Amazon S3, a cloud service that stores files for you (chapter 08) |
 | Cache | Shared cache like Redis (chapter 07) |
-| Background jobs | A queue (chapter 09) |
+| Background jobs | A queue: a waiting list of tasks that separate worker machines pick up (chapter 09) |
 
 ```mermaid
 flowchart LR
@@ -76,7 +78,7 @@ flowchart LR
     A & B & C --> DB[(Database)]
 ```
 
-Now app servers are **cattle, not pets**: identical, replaceable, and you can kill any one of them at any time.
+Now the app servers are **stateless**: they keep nothing between requests, so any copy can answer any request. People call this **cattle, not pets**: identical, replaceable, and you can kill any one of them at any time.
 
 > "Sticky sessions" (the load balancer always sends a user to the same server) are a workaround, not a fix. When that server dies, those users lose their state anyway, and traffic spreads unevenly.
 
@@ -95,17 +97,17 @@ Scale up first. It's a config change, needs no code work and buys you time. Scal
 <details>
 <summary><b>Q2. Your app stores uploaded profile pictures on the local disk. You add a second server. What breaks?</b></summary>
 
-A picture uploaded to server A won't exist on server B, so about half the image requests 404. Move uploads to object storage (S3, R2, GCS), which every server reads from and writes to.
+A picture uploaded to server A won't exist on server B, so about half the image requests fail with **404**, the "not found" status code. Move uploads to object storage (S3, R2, GCS), which every server reads from and writes to.
 </details>
 
 <details>
 <summary><b>Q3. Why is it usually fine to scale the database vertically even when you scale the app horizontally?</b></summary>
 
-Splitting a database across machines (sharding) is much harder than adding stateless app copies, and big database machines go a long way: hundreds of GB of RAM, fast NVMe. Most companies scale the DB up, then add read replicas (chapter 04) and caching (chapter 07). They only shard when writes or data size truly don't fit on one machine.
+Splitting a database across machines (sharding) is much harder than adding stateless app copies, and big database machines go a long way: hundreds of GB of RAM, fast NVMe drives (the quickest kind of disk). Most companies scale the DB up, then add read replicas (read-only copies of the database, chapter 04) and caching (keeping popular answers in fast memory, chapter 07). They only shard when writes or data size truly don't fit on one machine.
 </details>
 
 <details>
 <summary><b>Q4. Is horizontal scaling always cheaper?</b></summary>
 
-No. You pay for the load balancer, more operational work, and sometimes more total RAM because every copy loads the same code and data. It wins on resilience and elasticity, and on price only once you're past the size where big machines get disproportionately expensive.
+No. You pay for the load balancer, more operational work, and sometimes more total RAM because every copy loads the same code and data. It wins on resilience and elasticity (adding and removing machines as traffic changes), and on price only once you're past the size where big machines get disproportionately expensive.
 </details>

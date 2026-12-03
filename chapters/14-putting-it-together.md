@@ -75,7 +75,7 @@ flowchart LR
 ## Stage 10 · Orders table at 8 TB, write-heavy
 
 **Problem:** the primary can't keep up with writes, and indexes no longer fit in RAM.
-**Fix (last resort):** first vertical partitioning (orders into their own DB) and archiving old data. Then **shard** orders by `customer_id` (or move to distributed SQL), with analytics fed from events into a separate warehouse. **Chapter 05**
+**Fix (last resort):** first vertical partitioning (orders into their own DB) and archiving old data. Then **shard** orders by `customer_id` (or move to distributed SQL), with analytics fed from events into a separate data warehouse (a database built for analytics, like BigQuery). **Chapter 05**
 
 ## The final picture
 
@@ -140,13 +140,13 @@ sequenceDiagram
 <details>
 <summary><b>1. Your homepage is slow for everyone. DB CPU is 20%, app CPU is 20%, but p99 latency is 3 s. Where do you look?</b></summary>
 
-Something the app waits on: an external API, Redis, connection pool exhaustion (waiting for a DB connection, not on the DB itself), or a lock. Traces show which hop takes the time. Low CPU plus high latency almost always means waiting, not computing.
+Something the app waits on: an external API, Redis, connection pool exhaustion (waiting for a DB connection, not on the DB itself), or a lock (one request waiting for another to release a row). Traces show which hop takes the time. Low CPU plus high latency almost always means waiting, not computing.
 </details>
 
 <details>
 <summary><b>2. A flash sale is planned for tomorrow at 10:00 with an expected 20× traffic. What do you do today?</b></summary>
 
-Scheduled scale-out before 10:00 (app + workers), warm caches for the sale products, verify the DB can survive cache misses (or add replicas), put product pages on the CDN with short TTLs, set rate limits and load shedding for non-critical features, make checkout idempotent, and get a dashboard and on-call ready. Load-test beforehand if you can.
+Scheduled scale-out before 10:00 (app + workers), warm caches for the sale products, verify the DB can survive cache misses (or add replicas), put product pages on the CDN with short TTLs, set rate limits and load shedding for non-critical features, make checkout idempotent, and get a dashboard and on-call ready. Load-test (simulate the expected traffic) beforehand if you can.
 </details>
 
 <details>
@@ -189,7 +189,7 @@ Almost all of them should be managed: database (with replicas and failover), Red
 
 ## Bonus: the same ideas in LLM inference
 
-Everything here shows up again when serving models on GPUs:
+Everything here shows up again when serving large language models (LLMs) on GPUs. This bonus assumes you know a little about how they run; terms like KV cache and TTFT (time to first token) belong to that world, so skip the table if they're new:
 
 | Classic concept | In LLM inference |
 |-----------------|------------------|

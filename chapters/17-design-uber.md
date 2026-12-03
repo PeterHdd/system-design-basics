@@ -1,19 +1,19 @@
 # 17 · Design a ride-hailing app (Uber)
 
-This one tests **real-time location at scale**, **geospatial indexing**, and **consistency where it matters** (one driver, one ride).
+This one tests **real-time location at scale**, **geospatial indexing** (finding things by location), and **consistency where it matters** (one driver, one ride).
 
 ## 1 · Requirements
 
 **Functional**
 - Drivers send their location every few seconds while online
-- A rider requests a ride and sees nearby drivers and an ETA
+- A rider requests a ride and sees nearby drivers and an ETA (estimated time of arrival)
 - Match the rider with a nearby available driver; the driver accepts or declines
 - Both see each other's live location during the trip
 - Out of scope: payments in depth, surge pricing details, ratings
 
 **Non-functional**
 - Matching in a few seconds
-- **A driver must never be assigned to two rides** (strong consistency for assignment)
+- **A driver must never be assigned to two rides**. That needs **strong consistency**: every part of the system agrees on the latest assignment immediately.
 - Location updates are huge in volume but individually unimportant (losing one is fine)
 - Available in every city; data is naturally **partitioned by region**
 
@@ -39,7 +39,7 @@ GET  /rides/{id}            → status, driver, ETA      (or pushed over WebSock
 | Data | Store | Why |
 |---|---|---|
 | Driver's current location + status | **In-memory geo index** (Redis GEO / custom, sharded by region) | 1M+ writes/sec, only the latest value matters, needs "nearby" queries |
-| Rides (state machine) | **Relational DB** (Postgres), sharded by city/region | Transactions, strong consistency for assignment |
+| Rides (a state machine: each ride moves through fixed steps, matching → assigned → in progress → completed) | **Relational DB** (Postgres), sharded by city/region | Transactions, strong consistency for assignment |
 | Location history / trip trails | Append-only store (Kafka → Cassandra / object storage) | Huge volume, write-once, read rarely |
 
 ## 5 · High-level design
@@ -83,12 +83,14 @@ flowchart LR
 
 Redis has this built in (`GEOADD`, `GEOSEARCH`), which is fine for an interview, and you shard by region.
 
+<!-- sim:geo-index -->
+
 ### Handling 1M+ location writes/sec
 
 - Keep **only the latest** location in memory. No durable write per update.
 - **Shard by region/city**: drivers in Berlin never need to be compared with drivers in Tokyo.
 - Stream raw updates to Kafka for trip trails, ETA models and analytics (asynchronously, chapter 09).
-- Use persistent connections (WebSockets) and keep connection servers stateless with respect to business logic.
+- Use **WebSockets**: a connection the app keeps open, so either side can send a message at any time without a new request. Keep the connection servers stateless with respect to business logic.
 
 ### Matching without double-booking
 
@@ -105,7 +107,7 @@ sequenceDiagram
     DB-->>M2: 0 rows updated → try next driver
 ```
 
-A **conditional update** (compare-and-set) or a short lock with a TTL makes assignment atomic. Offer the ride to the driver with a timeout (~15 s). If they decline or time out, release them and try the next candidate.
+A **conditional update** (compare-and-set: "assign this driver only if they're still available", in one atomic step) or a short lock with a TTL makes assignment atomic. Offer the ride to the driver with a timeout (~15 s). If they decline or time out, release them and try the next candidate.
 
 ### Ride state machine
 
@@ -125,7 +127,7 @@ Each transition is a guarded update (`WHERE status = 'matching'`) and **idempote
 ### Failure thinking
 
 - Location service down → matching uses slightly stale positions. Degrade, don't fail.
-- A region's geo index is lost → rebuild it within seconds from the next location updates (it's soft state).
+- A region's geo index is lost → rebuild it within seconds from the next location updates (it's soft state: data that's cheap to rebuild, so losing it is fine).
 - Rides DB primary fails → failover. This is the one place we pay for strong consistency.
 
 ## 7 · Wrap-up
@@ -149,7 +151,7 @@ All divide space into cells. Geohash is simple and prefix-based (easy in Redis o
 </details>
 
 <details>
-<summary><b>Q3. Push driver locations to riders with polling or WebSockets?</b></summary>
+<summary><b>Q3. Push driver locations to riders with polling (the app asking "anything new?" every few seconds) or WebSockets?</b></summary>
 
 WebSockets (or similar persistent connections) for the active trip: updates every few seconds to two parties, with lower latency and overhead than polling. Polling is acceptable as a fallback on bad networks.
 </details>

@@ -1,39 +1,28 @@
 "use client";
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { chapters, parts, pad } from "@/lib/course";
+import { useEffect } from "react";
+import { chapters, pad } from "@/lib/course";
 import { useProgress } from "@/lib/progress";
-import { chapterScore } from "@/lib/scoring";
+import { PathList } from "@/components/Home";
 
 export function ChapterSidebar({ current }: { current: string }) {
-  const { answers } = useProgress();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
   return (
-    <aside className="sidebar">
-      {parts.map((part) => (
-        <div key={part}>
-          <h4>{part}</h4>
-          {chapters
-            .filter((c) => c.part === part)
-            .map((c) => {
-              const s = chapterScore(c.num, answers);
-              return (
-                <Link key={c.slug} href={`/chapters/${c.slug}`} className={c.slug === current ? "active" : ""}>
-                  <span className="n">{pad(c.num)}</span>
-                  <span>{c.title}</span>
-                  {mounted && s.done && <span className="check">✓</span>}
-                </Link>
-              );
-            })}
-        </div>
-      ))}
-      <h4>Finish</h4>
-      <Link href="/exam">
-        <span className="n">★</span>
-        <span>Final exam</span>
-      </Link>
+    <aside className="sidebar" aria-label="Chapters">
+      <PathList current={current} />
     </aside>
+  );
+}
+
+/** Below 960px the sidebar is hidden, so the chapter page shows this collapsible window instead. */
+export function ChapterMenu({ current }: { current: string }) {
+  const ch = chapters.find((c) => c.slug === current);
+  return (
+    <details className="chapter-menu">
+      <summary>
+        <span>All chapters</span>
+        <span className="meta">{ch ? `${pad(ch.num)} of ${pad(chapters.length)}` : ""}</span>
+      </summary>
+      <PathList current={current} />
+    </details>
   );
 }
 

@@ -12,7 +12,7 @@ export function QuestionCard({ q, index }: { q: Question; index: number }) {
   return (
     <div className="question">
       <div className="qn">Q{index + 1}</div>
-      <h4>{q.q}</h4>
+      <h3>{q.q}</h3>
       <div className="options">
         {order.map((oi) => {
           const cls = !a ? "" : oi === q.answer ? "correct" : oi === a.choice ? "wrong" : "dim";

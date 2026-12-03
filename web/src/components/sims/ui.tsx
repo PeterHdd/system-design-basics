@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 export function SimFrame({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -22,12 +22,22 @@ export function Slider({
   label: string; value: number; min: number; max: number; step?: number;
   onChange: (v: number) => void; format?: (v: number) => string;
 }) {
+  const id = useId();
   return (
     <div className="control">
-      <label>
+      <label htmlFor={id}>
         {label} <b>{format(value)}</b>
       </label>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-valuetext={format(value)}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
     </div>
   );
 }
@@ -36,7 +46,7 @@ export function Seg<T extends string>({ value, options, onChange }: { value: T; 
   return (
     <div className="seg">
       {options.map((o) => (
-        <button key={o.value} className={o.value === value ? "on" : ""} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" aria-pressed={o.value === value} className={o.value === value ? "on" : ""} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}
@@ -89,28 +99,28 @@ export function Chart({
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", background: "var(--bg)", borderRadius: 10, border: "1px solid var(--border)" }}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
-            <line x1={P.l} x2={W - P.r} y1={y(top * f)} y2={y(top * f)} stroke="#1f2622" />
-            <text x={P.l - 6} y={y(top * f) + 4} fontSize="10" fill="#5d6a63" textAnchor="end">
+            <line x1={P.l} x2={W - P.r} y1={y(top * f)} y2={y(top * f)} stroke="var(--line)" />
+            <text x={P.l - 6} y={y(top * f) + 4} fontSize="10" fill="var(--muted)" textAnchor="end">
               {top < 10 ? (top * f).toFixed(1) : Math.round(top * f)}
             </text>
           </g>
         ))}
         {markers.map((m) => (
           <g key={m.label}>
-            <line x1={x(m.at)} x2={x(m.at)} y1={P.t} y2={H - P.b} stroke="#5e5130" strokeDasharray="3 3" />
-            <text x={x(m.at) + 4} y={P.t + 10} fontSize="10" fill="#f3b557">{m.label}</text>
+            <line x1={x(m.at)} x2={x(m.at)} y1={P.t} y2={H - P.b} stroke="var(--warn)" strokeDasharray="3 3" />
+            <text x={x(m.at) + 4} y={P.t + 10} fontSize="10" fill="var(--warn)">{m.label}</text>
           </g>
         ))}
         {series.map((s) => (
           <path key={s.label} d={path(s)} fill="none" stroke={s.color} strokeWidth="2" strokeDasharray={s.dashed ? "5 4" : undefined} strokeLinejoin="round" />
         ))}
         {xLabels?.map((l, i) => (
-          <text key={i} x={x((i / (xLabels.length - 1)) * (n - 1))} y={H - 6} fontSize="10" fill="#5d6a63" textAnchor="middle">
+          <text key={i} x={x((i / (xLabels.length - 1)) * (n - 1))} y={H - 6} fontSize="10" fill="var(--muted)" textAnchor="middle">
             {l}
           </text>
         ))}
         {yLabel && (
-          <text x={P.l + 4} y={P.t + 10} fontSize="10" fill="#5d6a63">{yLabel}</text>
+          <text x={P.l + 4} y={P.t + 10} fontSize="10" fill="var(--muted)">{yLabel}</text>
         )}
       </svg>
       <div className="row" style={{ gap: 16, marginTop: 6, fontSize: 12, color: "var(--muted)" }}>
@@ -125,5 +135,5 @@ export function Chart({
   );
 }
 
-export const C = { accent: "#7fe0a9", blue: "#7cb7f5", warn: "#f3b557", bad: "#f37b74", muted: "#93a29a", faint: "#5d6a63" };
+export const C = { accent: "var(--good)", blue: "var(--blue)", warn: "var(--warn)", bad: "var(--bad)", muted: "var(--muted)", faint: "var(--faint)" };
 export const fmt = (n: number, d = 0) => n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });

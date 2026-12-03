@@ -6,7 +6,7 @@ import { loadChapter } from "@/lib/chapters.server";
 import { Markdown } from "@/components/Markdown";
 import { Quiz } from "@/components/Quiz";
 import { Sim } from "@/components/sims";
-import { ChapterSidebar, MarkRead } from "@/components/ChapterSidebar";
+import { ChapterMenu, ChapterSidebar, MarkRead } from "@/components/ChapterSidebar";
 import { DesignExercise } from "@/components/DesignExercise";
 import { quizzes } from "@/lib/quizzes";
 import { designExercises } from "@/lib/designExercises";
@@ -28,43 +28,48 @@ export default async function ChapterPage({ params }: { params: Promise<{ slug: 
   const { meta, segments } = data;
   const { prev, next } = neighbours(slug);
   const exercise = designExercises[meta.num];
+  const seen = new Set<string>(); // each glossary term gets one tooltip per page
 
   return (
     <div className="container chapter-layout">
       <ChapterSidebar current={slug} />
-      <article className="prose">
+      <ChapterMenu current={slug} />
+      <article className="doc" aria-labelledby="chapter-title">
+        <div className="prose">
         <header className="chapter-head">
-          <span className="eyebrow">
-            {meta.part} · Chapter {pad(meta.num)}
-          </span>
-          <h1>{meta.title}</h1>
+          <h1 id="chapter-title">{meta.title}</h1>
+          <p className="chapter-meta">
+            {meta.part} · Chapter {pad(meta.num)} of {pad(chapters.length)}
+            {meta.sims.length ? ` · ${meta.sims.length} simulator${meta.sims.length > 1 ? "s" : ""}` : ""}
+          </p>
         </header>
 
-        {segments.map((s, i) => (s.type === "md" ? <Markdown key={i} content={s.content} /> : <Sim key={i} name={s.name} />))}
+        {segments.map((s, i) => (s.type === "md" ? <Markdown key={i} content={s.content} chapter={meta.num} seen={seen} /> : <Sim key={i} name={s.name} />))}
 
         {exercise && <DesignExercise chapter={meta.num} exercise={exercise} />}
         <Quiz title={`Chapter ${pad(meta.num)} quiz`} questions={quizzes[meta.num] ?? []} />
         <MarkRead slug={slug} />
 
-        <nav className="pager">
+        <nav className="pager" aria-label="Chapter navigation">
           {prev && (
             <Link href={`/chapters/${prev.slug}`}>
-              <small>← {pad(prev.num)}</small>
+              <small>Previous · {pad(prev.num)}</small>
               {prev.title}
             </Link>
           )}
           {next ? (
             <Link href={`/chapters/${next.slug}`} className="next">
-              <small>{pad(next.num)} →</small>
+              <small>Next · {pad(next.num)}</small>
               {next.title}
             </Link>
           ) : (
             <Link href="/exam" className="next">
-              <small>finish →</small>
+              <small>Finish</small>
               Final exam
             </Link>
           )}
         </nav>
+        </div>
       </article>
     </div>
   );

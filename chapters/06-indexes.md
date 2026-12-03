@@ -26,9 +26,9 @@ flowchart TB
     P1 <-.->|leaves linked| P2
 ```
 
-- The tree is **sorted** and **shallow**. Even 1 billion rows is about 4 levels deep, so a lookup is ~4 page reads instead of millions.
+- The tree is **sorted** and **shallow**. Even 1 billion rows is about 4 levels deep, so a lookup is ~4 page reads instead of millions (databases read the disk in small blocks called pages).
 - Leaves are linked, so **range queries** (`WHERE created_at BETWEEN …`) walk along them in order.
-- It also helps `ORDER BY` and `MIN/MAX` on the indexed column.
+- It also helps `ORDER BY` (sorting) and `MIN/MAX` on the indexed column.
 
 ## Index vs no index
 
@@ -41,6 +41,8 @@ flowchart LR
         Q2[Query] --> I["Walk B-tree, 4 steps"] --> F["Fetch 12 rows<br/>⏱ ~1 ms"]
     end
 ```
+
+<!-- sim:index-lookup -->
 
 ## Indexes are not free
 
@@ -60,7 +62,7 @@ Rule: **index for the queries you actually run**, not every column "just in case
 |------|---------|---------|
 | Single column | `(email)` | Lookups by one column |
 | **Composite** | `(customer_id, created_at)` | Queries filtering on both, or on the *leftmost* column(s) |
-| **Unique** | `UNIQUE (email)` | Enforces no duplicates (also how you enforce idempotency keys, chapter 10) |
+| **Unique** | `UNIQUE (email)` | Enforces no duplicates (also how you stop a payment from being processed twice, chapter 10) |
 | **Covering** | `(customer_id) INCLUDE (total)` | The query is answered from the index alone without touching the table |
 | Partial | `WHERE status = 'pending'` | Indexing only the rows you query |
 | Full-text / GIN | text search, JSON, arrays | Search inside text or documents |
@@ -79,9 +81,9 @@ Put the **equality** columns first and the **range or sort** column last: `(cust
 
 ## How to find what to index
 
-1. Find the slow queries (`pg_stat_statements` in Postgres, the slow query log in MySQL, your APM).
-2. Run `EXPLAIN ANALYZE` on them.
-3. Look for `Seq Scan` on big tables, high `rows removed by filter`, and sorts on disk.
+1. Find the slow queries (`pg_stat_statements` in Postgres, the slow query log in MySQL, or your APM, an application performance monitoring tool like Datadog or New Relic).
+2. Run `EXPLAIN ANALYZE` on them. The database then shows its plan: how it found the rows and how long each step took.
+3. Look for `Seq Scan` (sequential scan: reading every row) on big tables, high `rows removed by filter`, and sorts on disk.
 4. Add an index, check `EXPLAIN` again, and measure.
 
 ```
@@ -95,7 +97,7 @@ Index Scan using orders_customer_id_idx  (rows=12)               time=0.8 ms
 
 - A function on the column: `WHERE LOWER(email) = …` (index the expression instead)
 - A leading wildcard: `LIKE '%gmail.com'`
-- Low selectivity: `WHERE is_active = true` when 95% of rows are active, where a scan is actually faster
+- Low selectivity (the filter matches most rows): `WHERE is_active = true` when 95% of rows are active, where a scan is actually faster
 - A type mismatch: comparing a string column to a number
 
 ## When X vs when Y
@@ -121,5 +123,5 @@ No. Each index slows every insert. Keep the write path lean (maybe one index on 
 <details>
 <summary><b>Q4. Index or cache?</b></summary>
 
-Index first. It fixes the query for everyone and is always consistent. Cache (chapter 07) when the query is already efficient but runs so often that even 1 ms adds up, or when the result is expensive to compute (aggregations, joins of many tables).
+Index first. It fixes the query for everyone and is always consistent. Cache (chapter 07) when the query is already efficient but runs so often that even 1 ms adds up, or when the result is expensive to compute (aggregations like sums and counts over many rows, or joins of many tables).
 </details>

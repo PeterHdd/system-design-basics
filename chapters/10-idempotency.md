@@ -4,7 +4,7 @@
 
 Three things you've added so far all cause **the same operation to run more than once**:
 
-- **Retries** (chapter 11): the client times out and tries again, but the first attempt actually succeeded.
+- **Retries** (chapter 11): the client gives up waiting (it **times out**) and tries again, but the first attempt actually succeeded.
 - **Queues** (chapter 09): at-least-once delivery redelivers messages.
 - **Users**: double-clicking "Pay", refreshing a form, flaky mobile networks.
 
@@ -59,13 +59,15 @@ sequenceDiagram
 
 Details that matter:
 
-- The **unique constraint** on the key in the DB is what makes it safe under concurrency (two retries arriving at the same time). Don't rely on "check, then insert" in app code.
+- The **unique constraint** on the key in the DB (a rule that rejects a second row with the same value) is what makes it safe under concurrency (two retries arriving at the same time). Don't rely on "check, then insert" in app code.
 - Store the **response**, so retries get exactly the same answer.
-- Handle **"still processing"**: if a retry arrives while the first attempt is mid-flight, return `409` / "in progress" rather than running it again.
+- Handle **"still processing"**: if a retry arrives while the first attempt is mid-flight, return `409` (the "conflict" status code) / "in progress" rather than running it again.
 - If the same key arrives with a **different request body**, reject it (it's a client bug).
 - **Expire keys** after a reasonable window (Stripe keeps them 24 h).
 
 This is exactly how Stripe, Adyen and most payment APIs work.
+
+<!-- sim:idempotency -->
 
 ## Technique 2: deduplicate in consumers
 
@@ -82,8 +84,8 @@ COMMIT;
 ## Technique 3: design operations to be naturally idempotent
 
 - **Set state, don't change it relatively:** `status = 'paid'` instead of `paid_count += 1`.
-- **Conditional writes / optimistic locking:** `UPDATE … WHERE version = 7`. Only one attempt can succeed.
-- **Upserts with a natural key:** `INSERT … ON CONFLICT (order_id) DO NOTHING`.
+- **Conditional writes / optimistic locking** (each row carries a version number, and an update only applies if the version hasn't changed): `UPDATE … WHERE version = 7`. Only one attempt can succeed.
+- **Upserts** (insert, or do nothing if the row already exists) **with a natural key** (an ID the business already has, like an order number): `INSERT … ON CONFLICT (order_id) DO NOTHING`.
 - **Deterministic IDs:** create the resource with an ID the client chose, so a second create is just a duplicate.
 
 ## Where idempotency must exist
@@ -103,7 +105,7 @@ Try it: [`demos/idempotency.py`](../demos/idempotency.py).
 ## When X vs when Y
 
 <details>
-<summary><b>Q1. Which endpoints need idempotency keys?</b></summary>
+<summary><b>Q1. Which endpoints (method + path pairs your API offers, like <code>POST /payments</code>) need idempotency keys?</b></summary>
 
 Non-idempotent writes with real-world side effects: payments, orders, sending messages or emails, creating resources that cost money. GET/PUT/DELETE are idempotent by design already. Low-stakes creates (adding a comment) can get by with a disabled button, though keys are still nice to have.
 </details>

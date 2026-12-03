@@ -81,14 +81,14 @@ export function LoadBalancerSim() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
         {servers.map((s) => {
           const state = s.up ? "up" : s.healthy ? "dead (LB doesn't know yet)" : "removed by health check";
-          const color = s.up ? "var(--accent)" : s.healthy ? "var(--bad)" : "var(--faint)";
+          const color = s.up ? "var(--good)" : s.healthy ? "var(--bad)" : "var(--faint)";
           return (
             <button key={s.id} onClick={() => toggle(s.id)} className="readout" style={{ cursor: "pointer", textAlign: "left", borderColor: s.up ? "var(--border)" : color }}>
               <span style={{ display: "flex", justifyContent: "space-between" }}>
                 App {s.id + 1} <span style={{ color }}>●</span>
               </span>
               <div style={{ height: 70, display: "flex", alignItems: "flex-end", margin: "8px 0" }}>
-                <div style={{ width: "100%", height: `${(s.active.length / maxActive) * 100}%`, minHeight: 2, background: s.up ? (s.active.length > 15 ? "var(--warn)" : "var(--accent)") : "var(--faint)", borderRadius: 4, transition: "height .1s" }} />
+                <div style={{ width: "100%", height: `${(s.active.length / maxActive) * 100}%`, minHeight: 2, background: s.up ? (s.active.length > 15 ? "var(--warn)" : "var(--good)") : "var(--faint)", borderRadius: 4, transition: "height .1s" }} />
               </div>
               <b style={{ fontSize: 15 }}>{s.active.length} active</b>
               <span style={{ fontSize: 11 }}>{fmt(s.served)} served · <span style={{ color }}>{state}</span></span>

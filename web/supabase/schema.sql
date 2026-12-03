@@ -21,7 +21,7 @@ alter table public.answers enable row level security;
 alter table public.chapter_reads enable row level security;
 
 create policy "own answers" on public.answers
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 create policy "own reads" on public.chapter_reads
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);

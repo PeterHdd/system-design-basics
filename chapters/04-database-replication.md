@@ -55,7 +55,7 @@ sequenceDiagram
 | Write latency | Low | Higher (waits for a replica) |
 | Data loss if primary dies | The last few writes can be lost | None |
 | Replica freshness | Can lag behind | Up to date |
-| Typical use | Read replicas | At least one standby for failover in critical systems ("semi-sync") |
+| Typical use | Read replicas | At least one standby for failover in critical systems ("semi-sync": wait for just one replica) |
 
 ## The big gotcha: replication lag
 
@@ -92,29 +92,29 @@ When the primary dies:
 1. Detect it (health checks fail for N seconds)
 2. Pick the most up-to-date replica
 3. Promote it to primary
-4. Point the app at the new primary (DNS or proxy update)
+4. Point the app at the new primary (update DNS from chapter 01, or a **proxy**, a middleman server the app connects through)
 5. Turn the old primary into a replica when it comes back
 
-Managed databases (RDS Multi-AZ, Cloud SQL HA, etc.) do this for you in roughly 30-120 s. Doing it yourself is where **split brain** happens: two nodes both think they're the primary and both accept writes. Avoid hand-rolled failover unless you really need it.
+Managed databases (Amazon RDS Multi-AZ, which keeps a standby in a second data center, Cloud SQL HA, etc.) do this for you in roughly 30-120 s. Doing it yourself is where **split brain** happens: two nodes both think they're the primary and both accept writes. Avoid hand-rolled failover unless you really need it.
 
 ## Other topologies (for awareness)
 
 - **Multi-primary (multi-leader):** several nodes accept writes (for example one per region). Writes in two places at once can **conflict**, and you need rules for resolving that. Complex, so use it only when you must.
-- **Leaderless (Dynamo-style, Cassandra):** write to N nodes and read from N, and quorums decide which value is newest.
+- **Leaderless (Dynamo-style, Cassandra):** write to several nodes (servers in the cluster) and read from several, and a **quorum** (a majority vote) decides which value is newest.
 
 ## What replication does NOT solve
 
-- **Write throughput.** Every write still goes through one primary, and every replica must apply every write.
+- **Write throughput** (how many writes per second you can handle). Every write still goes through one primary, and every replica must apply every write.
 - **Data size.** Every replica holds the full dataset.
 
-If writes or data size are the problem, you need sharding (next chapter).
+If writes or data size are the problem, you need **sharding**, splitting the data across machines (next chapter).
 
 ## When X vs when Y
 
 <details>
-<summary><b>Q1. Your DB CPU is at 90%, and 95% of queries are SELECTs. Replicas, sharding or a bigger machine?</b></summary>
+<summary><b>Q1. Your DB CPU is at 90%, and 95% of queries are SELECTs (reads). Replicas, sharding or a bigger machine?</b></summary>
 
-First check indexes (chapter 06) and caching (chapter 07). They're often the real fix. After that, read replicas. Sharding wouldn't help much because reads are the problem, and it's far more complex.
+First check **indexes** (lookup structures that make queries fast, chapter 06) and **caching** (keeping popular answers in fast memory, chapter 07). They're often the real fix. After that, read replicas. Sharding wouldn't help much because reads are the problem, and it's far more complex.
 </details>
 
 <details>

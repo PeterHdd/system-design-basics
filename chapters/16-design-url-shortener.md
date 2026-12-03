@@ -11,7 +11,7 @@ The classic warm-up question. Small enough to finish, deep enough to show cachin
 - Out of scope: user accounts, detailed analytics UI
 
 **Non-functional**
-- **Reads ≫ writes** (people click far more than they create)
+- **Reads ≫ writes** (≫ means "much more than") (people click far more than they create)
 - Redirect latency < 50 ms p99, highly available (a broken link is a broken product)
 - Short codes must be unique and should not be guessable in sequence
 
@@ -29,7 +29,7 @@ POST /api/links  {long_url, alias?, expires_at?}  → 201 {code, short_url}
 GET  /{code}                                     → 302 Location: long_url
 ```
 
-**301 or 302?** A 301 (permanent) is cached by browsers, so it's fewer requests to you but you lose click counts and can't change the target later. Most shorteners use **302** so every click passes through them.
+**301 or 302?** Both are redirect status codes: they tell the browser "go to this other URL instead". A 301 (permanent) is cached by browsers, so it's fewer requests to you but you lose click counts and can't change the target later. Most shorteners use **302** so every click passes through them.
 
 ## 4 · Data model
 
@@ -41,7 +41,7 @@ links
   expires_at  TIMESTAMP NULL
 ```
 
-The only hot query is `SELECT long_url WHERE code = ?`, a primary key lookup. That's perfect for a key-value store or a simple Postgres table, sharded by `code` (hash) later if needed.
+The only hot query is `SELECT long_url WHERE code = ?`, a primary key lookup (the primary key is the column that uniquely identifies each row, so the database finds it instantly). That's perfect for a key-value store or a simple Postgres table, sharded by `code` (hash) later if needed.
 
 ## 5 · High-level design
 
@@ -66,7 +66,7 @@ flowchart LR
 
 | Approach | How | Pros | Cons |
 |---|---|---|---|
-| **Hash the URL** (MD5 → take 7 chars) | `base62(md5(url))[:7]` | Same URL → same code | Collisions must be detected and retried |
+| **Hash the URL** (run it through MD5, a common hash function, and keep 7 characters) | `base62(md5(url))[:7]` | Same URL → same code | Collisions (two URLs getting the same code) must be detected and retried |
 | **Counter + base62** | Global ID 125 → `"21"` | No collisions, short | A single counter is a bottleneck; sequential codes are guessable |
 | **Pre-allocated ID ranges** | Each server grabs 1,000 IDs at a time from a coordinator | Fast, no collisions | IDs lost if a server crashes (fine) |
 | **Random 7 chars + unique check** | Random base62, insert with a UNIQUE constraint, retry on conflict | Simple, unguessable | Rare retries |
@@ -90,7 +90,7 @@ A link goes viral at 50k clicks/sec on one key:
 ### Abuse
 
 - **Rate limit** creation per IP / API key (chapter 12)
-- Scan URLs against malware/phishing lists asynchronously, and disable bad codes
+- Scan URLs against malware/phishing lists in the background (asynchronously), and disable bad codes
 - Make codes non-sequential so people can't enumerate everyone's links
 
 ### Expiry
